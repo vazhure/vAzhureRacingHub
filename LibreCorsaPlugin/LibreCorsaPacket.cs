@@ -1,9 +1,9 @@
 // LibreCorsaPacket.cs — класс JSON-пакета телеметрии LibreCorsa.
 //
-// Формат: UDP JSON, 60 Гц, от bridge (npm run ffb).
+// Формат: UDP JSON, 60 Гц, от bridge (десктопное приложение LibreCorsa или `npm run ffb`).
 // Структура полностью открыта в исходниках LibreCorsa:
 //   src/lib/input/telemetry-out.ts → buildTelemetryPacket()
-//   scripts/verify-telemetry-out.ts — верификация с полным примером пакета.
+//   scripts/verify/verify-telemetry-out.ts — верификация с полным примером пакета.
 //
 // Wire format — плоский JSON объект. Поля с короткими именами (gLat, tyrePsi, и т.д.).
 // Все числа — finite (NaN/Infinity заменяются на 0 в buildTelemetryPacket).
@@ -34,7 +34,7 @@ namespace LibreCorsaPlugin
         // --- G-силы / ориентация ---
         public double GLat { get; set; }            // боковое G
         public double GLon { get; set; }            // продольное G
-        public double GVert { get; set; }           // вертикальное G
+        public double GVert { get; set; }           // вертикальное G шасси (1 = покой, без прижимной силы)
         public double YawRate { get; set; }         // рад/с
         public double Pitch { get; set; }           // рад
         public double Roll { get; set; }            // рад

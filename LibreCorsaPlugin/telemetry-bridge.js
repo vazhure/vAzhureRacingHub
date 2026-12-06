@@ -4,8 +4,12 @@
  * =================================
  * 
  * Минимальный bridge БЕЗ FFB — только телеметрия.
- * Оригинальный npm run ffb завершается, если не найден FFB-руль.
- * Этот скрипт оставляет WebSocket+UDP работающими без руля.
+ *
+ * Примечание: этот скрипт больше не обязателен — десктопное приложение LibreCorsa
+ * (https://librecorsa.org/download) само запускает встроенный bridge, а
+ * `npm run ffb -- --telemetry-only` (и `npm run ffb` без руля) теперь тоже
+ * продолжает работать в режиме только телеметрии. Скрипт оставлен для тех, кто
+ * предпочитает standalone-запуск без клонирования репозитория LibreCorsa.
  * 
  * Запуск:
  *   1. Скопируй этот файл в папку librecorsa (где уже npm install)
@@ -86,13 +90,15 @@ wss.on('connection', (ws, req) => {
 
     console.log(`[${new Date().toLocaleTimeString()}] ✓ Browser connected (origin: ${origin})`);
 
-    // Отправляем статус браузеру — сообщаем, что bridge готов,
-    // FFB отключён, телеметрия включена
+    // Отправляем статус браузеру — формат status, который понимает LibreCorsa
     ws.send(JSON.stringify({
-        type: 'bridge-status',
-        ffb: false,
-        telemetry: true,
-        bridge: 'librecorsa-telemetry-only',
+        type: 'status',
+        host: 'node',
+        ok: false,
+        device: null,
+        axes: 0,
+        error: 'Telemetry only: no force feedback through the bridge',
+        code: 'telemetryOnly',
     }));
 
     ws.on('message', (raw) => {
