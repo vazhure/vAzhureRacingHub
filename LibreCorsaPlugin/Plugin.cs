@@ -8,9 +8,12 @@
 // { t: "tel", port: <port>, d: <data> }. Плагин слушает на этом порту.
 //
 // Настройка:
-//   1. git clone https://github.com/KhazP/librecorsa && npm install
-//   2. npm run ffb (если игра на librecorsa.org — задать FFB_ALLOW_ORIGIN)
-//   3. В игре указать порт телеметрии = порт плагина (по умолч. 20790)
+//   Вариант А (десктопное приложение): установить с https://librecorsa.org/download —
+//     приложение само запускает встроенный bridge на :18500 и разрешает librecorsa.org.
+//   Вариант Б (Node.js):
+//     1. git clone https://github.com/librecorsa/librecorsa && npm install
+//     2. npm run ffb -- --telemetry-only (если игра на librecorsa.org — задать FFB_ALLOW_ORIGIN)
+//   3. В игре (Settings → Profile and data → Data → Telemetry) включить UDP telemetry, порт 20790
 //   4. Запустить vAzhureRacingHub — плагин слушает UDP
 
 using System;
@@ -226,6 +229,8 @@ namespace LibreCorsaPlugin
                     ? TelemetryState.Playing : TelemetryState.Paused;
 
                 // Двигатель / коробка
+                car.Valid = true;
+                car.CarName = p.Car ?? "";
                 car.Speed = p.SpeedKmh;                    // уже км/ч
                 car.RPM = p.Rpm;
                 car.MaxRPM = p.MaxRpm;
@@ -244,6 +249,8 @@ namespace LibreCorsaPlugin
                 CarElectronics el = CarElectronics.None;
                 if (p.Abs) el |= CarElectronics.ABS;
                 if (p.Tc) el |= CarElectronics.TCS;
+                if (p.Drs) el |= CarElectronics.DRS;
+                if (p.Boost) el |= CarElectronics.KERS;
                 car.Electronics = el;
                 car.AIControlled = false;
 
@@ -271,6 +278,7 @@ namespace LibreCorsaPlugin
                 ses.Valid = true;
                 ses.CurrentLapNumber = p.Lap;
                 ses.CurrentLapTime = (int)p.LapTimeMs;       // уже ms
+                ses.LastLapTime = (int)p.LastLapMs;          // 0 = нет
                 ses.LastSector1Time = 0;                     // не сообщается
                 ses.BestLapTime = (int)p.BestLapMs;          // 0 = нет
                 ses.CurrentPosition = p.Position;

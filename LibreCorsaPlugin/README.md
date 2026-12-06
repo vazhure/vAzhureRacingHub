@@ -1,9 +1,9 @@
 # LibreCorsaPlugin
 
-Плагин телеметрии **[LibreCorsa](https://github.com/KhazP/librecorsa)** для
+Плагин телеметрии **[LibreCorsa](https://github.com/librecorsa/librecorsa)** для
 [vAzhureRacingHub](https://github.com/vazhure/vAzhureRacingHub).
 
-LibreCorsa — open-source браузерный симулятор (500 Гц физика, F1 2026 / GT3 /
+LibreCorsa — open-source симулятор (500 Гц физика, F1 2026 / GT3 /
 прототип / дорожная машина). Плагин получает телеметрию через локальный FFB
 bridge (UDP JSON, 60 Гц) и нормализует в `TelemetryDataSet` vAzhureRacingHub.
 
@@ -12,20 +12,21 @@ bridge (UDP JSON, 60 Гц) и нормализует в `TelemetryDataSet` vAzhu
 ## Архитектура
 
 ```
-Браузер (librecorsa.org) ──WebSocket──► Bridge (npm run ffb, :18500)
-                                            │
-                                     UDP JSON 60 Гц
-                                            │
-                                            ▼
-                                  LibreCorsaPlugin (слушает :20790)
-                                            │
-                                            ▼
-                                  vAzhureRacingHub → дашборды / LED / motion
+LibreCorsa (приложение или браузер) ──WebSocket──► Bridge (:18500)
+                                                        │
+                                                 UDP JSON 60 Гц
+                                                        │
+                                                        ▼
+                                              LibreCorsaPlugin (слушает :20790)
+                                                        │
+                                                        ▼
+                                              vAzhureRacingHub → дашборды / LED / motion
 ```
 
-Bridge — это Node.js процесс из репозитория LibreCorsa (`scripts/ffb-bridge.ts`).
-Он принимает WebSocket от браузера и пересылает телеметрию как UDP JSON на порт,
-указанный игрой.
+Bridge встроен в **десктопное приложение LibreCorsa** (`launcher/ffbrelay.go`),
+а для браузера также доступен как Node.js скрипт из репозитория
+(`scripts/ffb-bridge/ffb-bridge.ts`). Он принимает WebSocket от игры и пересылает
+телеметрию как UDP JSON на порт, указанный в настройках.
 
 ---
 
@@ -33,33 +34,49 @@ Bridge — это Node.js процесс из репозитория LibreCorsa 
 
 ### 1. Bridge (LibreCorsa)
 
+**Вариант А — десктопное приложение LibreCorsa (проще всего):**
+
+Скачайте приложение с **[librecorsa.org/download](https://librecorsa.org/download)**
+(или [GitHub Releases](https://github.com/librecorsa/librecorsa/releases)).
+Приложение на Windows само запускает встроенный bridge на порту `18500` и по
+умолчанию разрешает `https://librecorsa.org` — Node.js, терминал и
+`FFB_ALLOW_ORIGIN` не нужны. (Не запускайте одновременно приложение и `npm run ffb`:
+они используют один и тот же порт `18500`.)
+
+**Вариант Б — через Node.js (для игры в браузере без приложения):**
+
 ```powershell
-git clone https://github.com/KhazP/librecorsa
+git clone https://github.com/librecorsa/librecorsa
 cd librecorsa
 npm install
 ```
 
-Если играете на **librecorsa.org** (хостинг), задайте origin перед запуском bridge:
+Если играете на **librecorsa.org**, задайте origin перед запуском bridge.
+Флаг `--telemetry-only` (и сам `npm run ffb` при отсутствии FFB-руля) оставляет
+bridge работать только на телеметрию, поэтому отдельный `telemetry-bridge.js`
+больше не обязателен:
 
 **PowerShell:**
 ```powershell
 $env:FFB_ALLOW_ORIGIN="https://librecorsa.org"
-npm run ffb
+npm run ffb -- --telemetry-only
 ```
 
 **cmd:**
 ```cmd
-set "FFB_ALLOW_ORIGIN=https://librecorsa.org" && npm run ffb
+set "FFB_ALLOW_ORIGIN=https://librecorsa.org" && npm run ffb -- --telemetry-only
 ```
 
-Если играете **локально** (`npm run dev`), origin не нужен — просто `npm run ffb`.
+Если нужен ещё и DirectInput FFB на Windows, уберите `-- --telemetry-only`.
+Если играете **локально** (`npm run dev`), origin не нужен — просто `npm run ffb -- --telemetry-only`.
 
 Bridge должен быть запущен **до** открытия игры в браузере.
 
 ### 2. Порт телеметрии в игре
 
-В настройках LibreCorsa (в браузере) укажите порт телеметрии = **20790**
-(или другой — тогда измените порт в настройках плагина).
+Откройте **Settings → Profile and data → Data → Telemetry**, включите
+**UDP telemetry** и оставьте порт **20790** (или укажите другой — тогда измените
+порт в настройках плагина).
 
 ### 3. Плагин vAzhureRacingHub
 
@@ -72,7 +89,7 @@ Bridge должен быть запущен **до** открытия игры �
 
 UDP JSON, 60 Гц, плоский объект. Полная структура — в
 `LibreCorsaPacket.cs` (соответствует `TelemetryOutPacket` в исходниках игры:
-`src/lib/input/telemetry-out.ts`, верификация в `scripts/verify-telemetry-out.ts`).
+`src/lib/input/telemetry-out.ts`, верификация в `scripts/verify/verify-telemetry-out.ts`).
 
 | Поле wire | Тип | Назначение |
 | --- | --- | --- |
@@ -105,15 +122,27 @@ UDP JSON, 60 Гц, плоский объект. Полная структура 
 ### AMCarData
 | Поле API | Источник | Примечание |
 | --- | --- | --- |
+| `CarName` | `car` | ID модели машины |
 | `Speed` | `speedKmh` | уже км/ч |
 | `RPM` | `rpm` | |
 | `MaxRPM` | `maxRpm` | |
-| `Gear` | `gear` | |
+| `Gear` | `gear + 1` | R=0, N=1, 1..8 → 2..9 |
 | `Steering` | `steer × 450` | -1..1 → градусы (приблизительно) |
 | `Throttle/Brake/Clutch` | `throttle/brake/clutch` | 0..1 |
 | `FuelLevel` | `fuelKg / 0.74` | кг → литры |
+| `Electronics` | `abs`, `tc`, `drs`, `boost` | флаги `ABS`, `TCS`, `DRS`, `KERS` |
 | `Position` | `position` | |
 | `Lap` | `lap` | |
+
+### AMSessionInfo
+| Поле API | Источник | Примечание |
+| --- | --- | --- |
+| `TrackName` | `track` | ID трассы |
+| `CurrentLapNumber` | `lap` | |
+| `CurrentLapTime` | `lapTimeMs` | мс |
+| `LastLapTime` | `lastLapMs` | мс (`0` = нет) |
+| `BestLapTime` | `bestLapMs` | мс (`0` = нет) |
+| `CurrentPosition` | `position` | |
 
 ### AMTireData[FL,FR,RL,RR]
 | Поле | Источник | Конверсия |
@@ -126,9 +155,9 @@ UDP JSON, 60 Гц, плоский объект. Полная структура 
 ### AMMotionData
 | Поле | Источник | Примечание |
 | --- | --- | --- |
-| `Sway` | `gLat` | G (если платформа слабая — ×9.81 для м/с²) |
-| `Surge` | `-gLon` | торможение → отрицательный surge |
-| `Heave` | `gVert` | |
+| `Sway` | `-gLat / 9.81` | боковое ускорение |
+| `Surge` | `gLon / 9.81` | продольное ускорение |
+| `Heave` | `-(gVert - 1) / 9.81` | вертикальное ускорение шасси (`gVert` = 1g в покое, без аэродинамической прижимной силы) |
 | `Pitch` | `pitch / π` | нормализованные рад |
 | `Roll` | `roll / π` | |
 | `LocalRot` | `[yawRate, 0, 0]` | рад/с |
